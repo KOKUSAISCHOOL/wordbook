@@ -25,7 +25,7 @@
 
     <title>고쿠사이 일본어 단어장</title>
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=center2">
 </head>
 
 <body>
@@ -120,26 +120,31 @@
                     ☆
                 </button>
 
-                <!-- 카드 클릭 영역 -->
-                <button
-                    id="card-content"
-                    class="word-card"
-                    type="button"
-                >
-                    <span class="card-guide">
-                        카드를 누르면 정답이 표시됩니다.
-                    </span>
+                <div id="card-content" class="word-card">
+                    <span class="card-guide">읽기와 뜻을 각각 눌러 확인하세요.</span>
+                    <span id="kanji" class="kanji" lang="ja"></span>
 
-                    <span id="kanji" class="kanji"></span>
-
-                    <span
-                        id="answer-area"
-                        class="answer-area hidden-answer"
-                    >
-                        <span id="hiragana" class="hiragana"></span>
-                        <span id="meaning" class="meaning"></span>
-                    </span>
-                </button>
+                    <div id="answer-area" class="answer-area">
+                        <button type="button" class="answer-toggle" aria-expanded="false">
+                            <span>한국어</span>
+                            <span id="meaning" class="meaning"></span>
+                        </button>
+                        <div class="reading">
+                            <button type="button" id="reading-toggle" class="answer-toggle" aria-expanded="false">
+                                <span>히라가나</span>
+                                <span id="hiragana" class="hiragana" lang="ja"></span>
+                            </button>
+                            <button type="button" id="play-reading" aria-label="일본어 발음 듣기" title="일본어 발음 듣기">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <span id="speech-status" role="status"></span>
+                    <span id="empty-message" class="empty-favorite-message" hidden></span>
+                </div>
 
             </div>
 
@@ -204,6 +209,6 @@
 
     </main>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=voice3"></script>
 </body>
 </html>

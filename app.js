@@ -8,7 +8,6 @@
 let allWords = [];
 let currentWords = [];
 let currentIndex = 0;
-let answerVisible = false;
 
 /* ==============================
    상태값 자동학습
@@ -510,6 +509,7 @@ function refreshCurrentFavorites() {
 ============================== */
 
 function showEmptyFavorites() {
+    stopReading();
     currentWords = [];
     currentIndex = 0;
 
@@ -521,29 +521,14 @@ function showEmptyFavorites() {
         "empty-favorite-title"
     );
 
-    hiragana.textContent = "";
-
-    if (currentMode === "week-favorites") {
-        meaning.textContent =
-            `${selectedWeek}에 즐겨찾기한 단어가 없습니다.`;
-    } else {
-        meaning.textContent =
-            "단어 카드 오른쪽 위의 별을 눌러 추가하세요.";
-    }
-
-    meaning.classList.add(
-        "empty-favorite-message"
-    );
-
-    answerArea.classList.remove(
-        "hidden-answer"
-    );
+    emptyMessage.textContent = currentMode === "week-favorites"
+        ? `${selectedWeek}에 즐겨찾기한 단어가 없습니다.`
+        : "단어 카드 오른쪽 위의 별을 눌러 추가하세요.";
 
     favoriteButton.classList.add("hidden");
 
     disableStudyControls();
 
-    answerVisible = true;
 }
 
 
@@ -562,10 +547,6 @@ function showCurrentWord() {
         "empty-favorite-title"
     );
 
-    meaning.classList.remove(
-        "empty-favorite-message"
-    );
-
     const item = currentWords[currentIndex];
 
     kanji.textContent =
@@ -573,6 +554,7 @@ function showCurrentWord() {
 
     hiragana.textContent =
         String(item.hiragana || "").trim();
+
 
     meaning.textContent =
         String(item.meaning || "").trim();
@@ -592,40 +574,71 @@ function showCurrentWord() {
    정답 표시
 ============================== */
 
-function showAnswer() {
-    if (currentWords.length === 0) {
+const answerButtons = answerArea.querySelectorAll(".answer-toggle");
+const emptyMessage = document.getElementById("empty-message");
+
+const speechStatus = document.getElementById("speech-status");
+const synthesis = window.speechSynthesis;
+let activeSpeech = null;
+
+// 브라우저가 음성 목록을 미리 불러오도록 요청한다.
+synthesis?.getVoices();
+
+function stopReading() {
+    speechStatus.textContent = "";
+    if (!activeSpeech) return;
+    activeSpeech = null;
+    synthesis.cancel();
+}
+
+function playReading() {
+    stopReading();
+    if (!synthesis || !window.SpeechSynthesisUtterance) {
+        speechStatus.textContent = "이 브라우저는 음성 재생을 지원하지 않습니다. 네이버사전을 이용해 주세요.";
         return;
     }
 
-    answerVisible = true;
+    const voices = synthesis.getVoices();
+    const voice = voices.find(v => /^ja[-_]JP$/i.test(v.lang))
+        || voices.find(v => /^ja([-_]|$)/i.test(v.lang));
+    if (!voice) {
+        speechStatus.textContent = voices.length
+            ? "기기 음성 설정에서 일본어 음성을 추가해 주세요."
+            : "음성을 불러올 수 없습니다. 일본어 음성 설정을 확인하고 다시 눌러 주세요.";
+        return;
+    }
 
-    answerArea.classList.remove(
-        "hidden-answer"
-    );
+    const speech = new SpeechSynthesisUtterance(hiragana.textContent);
+    speech.lang = "ja-JP";
+    speech.voice = voice;
+    activeSpeech = speech;
+    speech.onend = () => {
+        if (activeSpeech === speech) activeSpeech = null;
+    };
+    speech.onerror = () => {
+        if (activeSpeech !== speech) return;
+        activeSpeech = null;
+        speechStatus.textContent = "발음을 재생할 수 없습니다. 일본어 음성 설정을 확인해 주세요.";
+    };
+    try {
+        synthesis.speak(speech);
+    } catch {
+        speech.onerror();
+    }
 }
 
+document.getElementById("play-reading").addEventListener("click", playReading);
+window.addEventListener("pagehide", stopReading);
+
+function showAnswer() {
+    if (!currentWords.length) return;
+    answerButtons.forEach(button => button.setAttribute("aria-expanded", "true"));
+}
 
 function hideAnswer() {
-    answerVisible = false;
-
-    answerArea.classList.add(
-        "hidden-answer"
-    );
+    stopReading();
+    answerButtons.forEach(button => button.setAttribute("aria-expanded", "false"));
 }
-
-
-function toggleAnswer() {
-    if (currentWords.length === 0) {
-        return;
-    }
-
-    if (answerVisible) {
-        hideAnswer();
-    } else {
-        showAnswer();
-    }
-}
-
 
 /* ==============================
    이전·다음
@@ -732,6 +745,7 @@ function showStudyScreen() {
 
 
 function returnToWeekList() {
+    stopReading();
 
     stopAutoLearning();
     studyScreen.classList.add("hidden");
@@ -740,7 +754,6 @@ function returnToWeekList() {
     currentMode = "week";
     currentWords = [];
     currentIndex = 0;
-    answerVisible = false;
 
     /*
         selectedWeek은 초기화하지 않는다.
@@ -754,7 +767,9 @@ function disableStudyControls() {
     previousButton.disabled = true;
     nextButton.disabled = true;
     shuffleButton.disabled = true;
-    cardContent.disabled = true;
+    cardContent.querySelector(".card-guide").hidden = true;
+    answerArea.hidden = true;
+    emptyMessage.hidden = false;
     naverDictionaryButton.disabled = true;
 }
 
@@ -763,7 +778,9 @@ function enableStudyControls() {
     previousButton.disabled = false;
     nextButton.disabled = false;
     shuffleButton.disabled = false;
-    cardContent.disabled = false;
+    cardContent.querySelector(".card-guide").hidden = false;
+    answerArea.hidden = false;
+    emptyMessage.hidden = true;
     naverDictionaryButton.disabled = false;
 }
 
@@ -1004,12 +1021,15 @@ function increaseAutoLearningTime() {
    버튼 이벤트
 ============================== */
 
-/* 카드 본문 클릭: 정답 표시 */
-cardContent.addEventListener(
-    "click",
-    toggleAnswer
-);
-
+answerButtons.forEach(button => {
+    button.addEventListener("click", () => {
+        const expanded = button.getAttribute("aria-expanded") === "true";
+        if (expanded && button.id === "reading-toggle") {
+            stopReading();
+        }
+        button.setAttribute("aria-expanded", String(!expanded));
+    });
+});
 
 /* 별 버튼: 즐겨찾기 추가·해제 */
 favoriteButton.addEventListener(
