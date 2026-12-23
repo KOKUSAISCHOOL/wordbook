@@ -509,6 +509,7 @@ function refreshCurrentFavorites() {
 ============================== */
 
 function showEmptyFavorites() {
+    stopAutoLearning();
     stopReading();
     currentWords = [];
     currentIndex = 0;
@@ -817,6 +818,48 @@ function updateAutoLearningButtons() {
 }
 
 
+let screenLock = null;
+let pendingLock = null;
+
+function releaseScreenLock() {
+    pendingLock = null;
+    const lock = screenLock;
+    screenLock = null;
+    lock?.release().catch(() => {});
+}
+
+async function syncScreenLock() {
+    if (!autoLearning || document.visibilityState !== "visible") {
+        releaseScreenLock();
+        return;
+    }
+    if (pendingLock || (screenLock && !screenLock.released)) return;
+
+    const request = Symbol();
+    pendingLock = request;
+    try {
+        if (!navigator.wakeLock) return;
+        const lock = await navigator.wakeLock.request("screen");
+        // 요청 도중 중지하거나 탭을 전환했다면 이전 요청만 해제한다.
+        if (pendingLock !== request || document.hidden) {
+            await lock.release();
+            return;
+        }
+        screenLock = lock;
+        lock.addEventListener("release", () => {
+            if (screenLock === lock) screenLock = null;
+        }, { once: true });
+    } catch {
+        // 절전 모드나 권한 제한으로 거부되어도 학습은 계속한다.
+    } finally {
+        if (pendingLock === request) pendingLock = null;
+    }
+}
+
+document.addEventListener("visibilitychange", syncScreenLock);
+window.addEventListener("pagehide", releaseScreenLock);
+window.addEventListener("pageshow", syncScreenLock);
+
 function startAutoLearning() {
 
     if (currentWords.length === 0) {
@@ -824,6 +867,7 @@ function startAutoLearning() {
     }
 
     autoLearning = true;
+    syncScreenLock();
     autoLearningPhase = "question";
 
     /*
@@ -841,6 +885,7 @@ function startAutoLearning() {
 function stopAutoLearning() {
 
     autoLearning = false;
+    releaseScreenLock();
     autoLearningPhase = "question";
 
     if (autoLearningTimer) {
