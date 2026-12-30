@@ -348,6 +348,11 @@ button:disabled {
     padding-inline-start: calc(3px + var(--speaker-width) - var(--speaker-outset));
 }
 
+/* 공개 전에도 스피커 양쪽 여백을 반영해 같은 줄 수를 확보한다. */
+#reading-toggle[aria-expanded="false"] .hiragana {
+    max-width: calc(100% - 2 * (var(--speaker-width) - var(--speaker-outset)));
+}
+
 #play-reading {
     margin-inline-end: calc(-1 * var(--speaker-outset));
     display: grid;
@@ -387,6 +392,11 @@ button:disabled {
 .answer-toggle[aria-expanded="false"] > :last-child,
 .answer-toggle[aria-expanded="true"] > :first-child {
     visibility: hidden;
+}
+
+.meaning,
+.hiragana {
+    font-size: 21px;
 }
 
 .hiragana {
