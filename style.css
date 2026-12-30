@@ -172,6 +172,17 @@ button:disabled {
     gap: 12px;
 }
 
+.study-top-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.study-top-row button {
+    white-space: nowrap;
+}
+
 .top-menu-button {
     min-height: 38px;
     padding: 9px 14px;
@@ -216,8 +227,7 @@ button:disabled {
     즐겨찾기 버튼은 카드 클릭 영역과 별도 버튼이다.
     z-index로 카드 위에 표시하지만 클릭 이벤트는 서로 겹치지 않는다.
 */
-.favorite-button,
-.options-button {
+.favorite-button {
     position: absolute;
     top: 14px;
     right: 14px;
@@ -243,16 +253,11 @@ button:disabled {
     box-shadow: none;
 }
 
-.favorite-button {
-    right: 56px;
-}
-
-.favorite-button:active,
-.options-button:active {
+.favorite-button:active {
     background: #f1f3f6;
 }
 
-.options-button:focus-visible,
+.top-menu-button:focus-visible,
 .favorite-button:focus-visible {
     outline: 2px solid #2864eb;
     outline-offset: 2px;
@@ -562,8 +567,9 @@ button:disabled {
    즐겨찾기 없음
 ============================== */
 
-.empty-favorite-title {
-    font-size: 28px;
+.kanji.empty-favorite-title {
+    font-family: inherit;
+    font-size: 21px;
     font-weight: 700;
 }
 
@@ -701,9 +707,16 @@ button:disabled {
         font-size: 49px;
     }
 
-    .top-menu-button {
-        padding-right: 13px;
-        padding-left: 13px;
+    .study-top-row,
+    .study-top-left {
+        gap: 6px;
+    }
+
+    .top-menu-button,
+    .naver-dictionary-button {
+        padding-right: 7px;
+        padding-left: 7px;
+        font-size: 13px;
     }
 
     .auto-control-row {

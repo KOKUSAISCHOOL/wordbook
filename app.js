@@ -602,6 +602,7 @@ function showEmptyFavorites() {
     currentNumber.textContent = "0";
     totalNumber.textContent = "0";
 
+    kanji.lang = "ko";
     kanji.textContent = "즐겨찾기 없음";
     kanji.classList.add(
         "empty-favorite-title"
@@ -629,6 +630,7 @@ function showCurrentWord() {
 
     enableStudyControls();
 
+    kanji.lang = "ja";
     kanji.classList.remove(
         "empty-favorite-title"
     );

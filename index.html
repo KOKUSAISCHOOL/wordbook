@@ -25,7 +25,7 @@
 
     <title>고쿠사이 일본어 단어장</title>
 
-    <link rel="stylesheet" href="style.css?v=hide-options1">
+    <link rel="stylesheet" href="style.css?v=hide-options2">
 </head>
 
 <body>
@@ -83,13 +83,23 @@
         
             </div>
         
-            <button
-                id="favorite-list-button"
-                class="top-menu-button"
-                type="button"
-            >
-                즐겨찾기
-            </button>
+            <div class="study-top-right">
+                <button
+                    id="favorite-list-button"
+                    class="top-menu-button"
+                    type="button"
+                >
+                    즐겨찾기
+                </button>
+                <button
+                    id="options-button"
+                    class="top-menu-button"
+                    type="button"
+                    aria-haspopup="dialog"
+                >
+                    옵션
+                </button>
+            </div>
         
         </div>
 
@@ -118,20 +128,6 @@
                     title="즐겨찾기 추가"
                 >
                     ☆
-                </button>
-
-                <button
-                    id="options-button"
-                    class="options-button"
-                    type="button"
-                    aria-label="옵션"
-                    aria-haspopup="dialog"
-                    title="옵션"
-                >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M10 3h4l.7 2.7a7 7 0 0 1 1.5.9l2.7-.8 2 3.4-2 1.9a7 7 0 0 1 0 1.8l2 1.9-2 3.4-2.7-.8a7 7 0 0 1-1.5.9L14 21h-4l-.7-2.7a7 7 0 0 1-1.5-.9l-2.7.8-2-3.4 2-1.9a7 7 0 0 1 0-1.8l-2-1.9 2-3.4 2.7.8a7 7 0 0 1 1.5-.9L10 3z"/>
-                        <circle cx="12" cy="12" r="3"/>
-                    </svg>
                 </button>
 
                 <div id="card-content" class="word-card">
@@ -239,6 +235,6 @@
 
     </main>
 
-    <script src="app.js?v=hide-options1"></script>
+    <script src="app.js?v=hide-options2"></script>
 </body>
 </html>
