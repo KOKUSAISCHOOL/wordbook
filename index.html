@@ -25,7 +25,7 @@
 
     <title>고쿠사이 일본어 단어장</title>
 
-    <link rel="stylesheet" href="style.css?v=labels21">
+    <link rel="stylesheet" href="style.css?v=hide-options1">
 </head>
 
 <body>
@@ -120,12 +120,26 @@
                     ☆
                 </button>
 
+                <button
+                    id="options-button"
+                    class="options-button"
+                    type="button"
+                    aria-label="옵션"
+                    aria-haspopup="dialog"
+                    title="옵션"
+                >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10 3h4l.7 2.7a7 7 0 0 1 1.5.9l2.7-.8 2 3.4-2 1.9a7 7 0 0 1 0 1.8l2 1.9-2 3.4-2.7-.8a7 7 0 0 1-1.5.9L14 21h-4l-.7-2.7a7 7 0 0 1-1.5-.9l-2.7.8-2-3.4 2-1.9a7 7 0 0 1 0-1.8l-2-1.9 2-3.4 2.7.8a7 7 0 0 1 1.5-.9L10 3z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                </button>
+
                 <div id="card-content" class="word-card">
                     <span class="card-guide">읽기와 뜻을 각각 눌러 확인하세요.</span>
                     <span id="kanji" class="kanji" lang="ja"></span>
 
                     <div id="answer-area" class="answer-area">
-                        <button type="button" class="answer-toggle" aria-expanded="false">
+                        <button type="button" id="meaning-toggle" class="answer-toggle" aria-expanded="false">
                             <span>한국어</span>
                             <span id="meaning" class="meaning"></span>
                         </button>
@@ -207,8 +221,24 @@
 
         </section>
 
+        <dialog id="study-options" aria-labelledby="options-title">
+            <h2 id="options-title">학습 옵션</h2>
+            <p>숨기기를 끄면 다음 단어부터도 답이 바로 표시됩니다.</p>
+            <label class="option-row">
+                <span>한국어 숨기기</span>
+                <input id="hide-meaning" type="checkbox" role="switch">
+            </label>
+            <label class="option-row">
+                <span>히라가나 숨기기</span>
+                <input id="hide-reading" type="checkbox" role="switch">
+            </label>
+            <form method="dialog">
+                <button class="options-done" type="submit">완료</button>
+            </form>
+        </dialog>
+
     </main>
 
-    <script src="app.js?v=calendar1"></script>
+    <script src="app.js?v=hide-options1"></script>
 </body>
 </html>

@@ -43,6 +43,21 @@ let currentMode = "week";
 let selectedWeek = "";
 
 const FAVORITES_KEY = "japanese-wordbook-favorites-v1";
+const STUDY_OPTIONS_KEY = "japanese-wordbook-study-options-v1";
+
+function loadStudyOptions() {
+    try {
+        const value = JSON.parse(localStorage.getItem(STUDY_OPTIONS_KEY));
+        return {
+            hideMeaning: value?.hideMeaning !== false,
+            hideReading: value?.hideReading !== false
+        };
+    } catch {
+        return { hideMeaning: true, hideReading: true };
+    }
+}
+
+let studyOptions = loadStudyOptions();
 
 
 /* ==============================
@@ -646,6 +661,69 @@ function showCurrentWord() {
 ============================== */
 
 const answerButtons = answerArea.querySelectorAll(".answer-toggle");
+const meaningToggle = document.getElementById("meaning-toggle");
+const readingToggle = document.getElementById("reading-toggle");
+const optionsButton = document.getElementById("options-button");
+const optionsDialog = document.getElementById("study-options");
+const hideMeaningCheckbox = document.getElementById("hide-meaning");
+const hideReadingCheckbox = document.getElementById("hide-reading");
+const optionRows = [
+    { key: "hideMeaning", button: meaningToggle, checkbox: hideMeaningCheckbox },
+    { key: "hideReading", button: readingToggle, checkbox: hideReadingCheckbox }
+];
+
+function hasHiddenAnswers() {
+    return studyOptions.hideMeaning || studyOptions.hideReading;
+}
+
+function applyStudyOptions() {
+    for (const { key, button, checkbox } of optionRows) {
+        checkbox.checked = studyOptions[key];
+        // Always-visible fields cannot be hidden by a tap.
+        button.setAttribute("aria-disabled", String(!studyOptions[key]));
+    }
+
+    const guide = cardContent.querySelector(".card-guide");
+    guide.textContent = studyOptions.hideMeaning && studyOptions.hideReading
+        ? "읽기와 뜻을 각각 눌러 확인하세요."
+        : studyOptions.hideMeaning ? "한국어 뜻을 눌러 확인하세요."
+        : studyOptions.hideReading ? "히라가나를 눌러 확인하세요."
+        : "읽기와 뜻을 함께 확인하세요.";
+}
+
+function updateStudyOptions() {
+    for (const { key, checkbox } of optionRows) {
+        studyOptions[key] = checkbox.checked;
+    }
+    try {
+        localStorage.setItem(STUDY_OPTIONS_KEY, JSON.stringify(studyOptions));
+    } catch (error) {
+        console.warn("학습 옵션을 저장하지 못했습니다.", error);
+    }
+    applyStudyOptions();
+    if (currentWords.length) {
+        autoLearningPhase = "question";
+        hideAnswer();
+    }
+}
+
+optionsButton.addEventListener("click", () => {
+    applyStudyOptions();
+    // Pause the learning clock while adjusting settings.
+    if (autoLearningTimer) {
+        clearTimeout(autoLearningTimer);
+        autoLearningTimer = null;
+    }
+    optionsDialog.showModal();
+});
+
+optionsDialog.addEventListener("close", () => {
+    if (autoLearning) scheduleAutoLearning();
+});
+
+optionRows.forEach(({ checkbox }) => {
+    checkbox.addEventListener("change", updateStudyOptions);
+});
 const emptyMessage = document.getElementById("empty-message");
 
 const speechStatus = document.getElementById("speech-status");
@@ -708,7 +786,9 @@ function showAnswer() {
 
 function hideAnswer() {
     stopReading();
-    answerButtons.forEach(button => button.setAttribute("aria-expanded", "false"));
+    for (const { key, button } of optionRows) {
+        button.setAttribute("aria-expanded", String(!studyOptions[key]));
+    }
 }
 
 /* ==============================
@@ -984,7 +1064,7 @@ function toggleAutoLearning() {
 
 function scheduleAutoLearning() {
 
-    if (!autoLearning) {
+    if (!autoLearning || optionsDialog.open) {
         return;
     }
 
@@ -1022,6 +1102,12 @@ function runAutoLearningStep() {
         ↓
         정답 표시
     */
+    if (autoLearningPhase === "question" && !hasHiddenAnswers()) {
+        moveNext();
+        scheduleAutoLearning();
+        return;
+    }
+
     if (autoLearningPhase === "question") {
 
         showAnswer();
@@ -1138,6 +1224,7 @@ function increaseAutoLearningTime() {
 
 answerButtons.forEach(button => {
     button.addEventListener("click", () => {
+        if (button.getAttribute("aria-disabled") === "true") return;
         const expanded = button.getAttribute("aria-expanded") === "true";
         if (expanded && button.id === "reading-toggle") {
             stopReading();
@@ -1220,5 +1307,6 @@ autoPlusButton.addEventListener(
    프로그램 시작
 ============================== */
 
+applyStudyOptions();
 updateAutoLearningButtons();
 loadWords();
