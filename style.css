@@ -100,38 +100,66 @@ button:disabled {
     gap: 14px;
 }
 
-.week-item {
-    display: block;
-    width: 100%;
-    padding: 20px;
-
+.week-list details {
+    background: white;
     border: 1px solid #dce1e8;
     border-radius: 16px;
-
-    background: #ffffff;
-    color: #222222;
-    text-align: left;
-
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 3px 10px rgba(0,0,0,.04);
 }
-
-.week-item:active {
-    background: #f8fafc;
-}
-
-.week-item-title {
-    display: block;
-    margin-bottom: 7px;
-    font-size: 19px;
+.week-list summary, .week-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 17px 18px;
+    cursor: pointer;
+    color: #202d41;
+    font-size: 18px;
     font-weight: 700;
 }
-
-.week-item-count {
-    display: block;
-    color: #777777;
+.week-list summary::-webkit-details-marker { display: none; }
+.week-list summary span, .week-item-count {
+    margin-left: auto;
+    color: #56647a;
     font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
 }
-
+.week-list summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border: solid #52617a;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) translateY(-2px);
+}
+.week-list details[open] summary::after { transform: rotate(225deg); }
+.week-item {
+    width: 100%;
+    border: none;
+    border-top: 1px solid #e7ebf1;
+    border-radius: 0;
+    background: transparent;
+    text-align: left;
+    font-size: 16px;
+    font-weight: 600;
+}
+.week-item::before {
+    content: "";
+    width: 8px;
+    height: 10px;
+    border: solid #b8c6da;
+    border-width: 0 0 2px 2px;
+}
+.week-item:not([aria-controls]) .week-item-count {
+    color: #20559a;
+    font-weight: 700;
+}
+.exam-note {
+    padding: 0 18px 16px 36px;
+    font-size: 14px;
+    color: #52617a;
+}
+.week-item:hover { color: #20559a; }
 
 /* ==============================
    단어 학습 상단

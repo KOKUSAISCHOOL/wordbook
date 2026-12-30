@@ -142,11 +142,23 @@ async function loadWords() {
 
         allWords = data.filter(isValidWord);
 
-        if (allWords.length === 0) {
-            throw new Error("등록된 단어가 없습니다.");
+        let schedule = { dates: [], holidays: [] };
+        try {
+            const result = await fetch("schedule.json", { cache: "no-store" });
+            if (!result.ok) throw Error("시험 일정 조회 실패");
+            const data = await result.json();
+            if (!Array.isArray(data.dates) || !Array.isArray(data.holidays) ||
+                ![...data.dates, ...data.holidays].every(date => parseExamDate(date)?.iso === date)) {
+                throw Error("시험 일정 날짜 형식 오류");
+            }
+            schedule = data;
+        } catch (error) {
+            console.warn(error);
+            renderWeekList(schedule);
+            weekList.prepend("일정을 불러오지 못해 등록된 단어만 표시합니다.");
+            return;
         }
-
-        renderWeekList();
+        renderWeekList(schedule);
 
     } catch (error) {
         console.error(error);
@@ -177,54 +189,112 @@ function isValidWord(item) {
    주차 목록
 ============================== */
 
-function renderWeekList() {
-    weekList.innerHTML = "";
+function parseExamDate(value) {
+    if (typeof value !== "string") return null;
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/) ||
+        value.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일(?:\s*\(([월화수목금토일])\))?$/);
+    if (!match) return null;
 
-    const groupedWeeks = {};
+    const [, year, month, day, weekday] = match;
+    const iso = [year, month.padStart(2, "0"), day.padStart(2, "0")].join("-");
+    const date = new Date(iso + "T00:00:00Z");
+    if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== iso) return null;
 
-    allWords.forEach((item) => {
-        const weekName =
-            String(item.week).trim();
+    const offset = (date.getUTCDay() + 6) % 7;
+    const name = "월화수목금토일"[offset];
+    if (weekday && name !== weekday) return null;
+    return {
+        iso, month: year + "년 " + Number(month) + "월",
+        label: Number(day) + "일(" + name + ")",
+        monday: +date - offset * 86400000
+    };
+}
 
-        if (!groupedWeeks[weekName]) {
-            groupedWeeks[weekName] = [];
+function sameWeek(a, b) {
+    const date = parseExamDate(a);
+    return a === b || Boolean(date && date.iso === parseExamDate(b)?.iso);
+}
+
+function examMonths(schedule, groups) {
+    const holidays = new Set(schedule.holidays);
+    const entries = new Map();
+    for (const iso of schedule.dates) {
+        if (!holidays.has(iso)) entries.set(iso, parseExamDate(iso));
+    }
+    const legacy = [];
+    for (const [key, count] of groups) {
+        const date = parseExamDate(key);
+        if (!date || holidays.has(date.iso)) {
+            legacy.push({ label: key, key, count });
+            continue;
         }
+        const entry = entries.get(date.iso) || date;
+        entry.key = key;
+        entry.count = (entry.count || 0) + count;
+        entries.set(date.iso, entry);
+    }
 
-        groupedWeeks[weekName].push(item);
-    });
+    const months = new Map();
+    for (const iso of [...entries.keys()].sort()) {
+        const entry = entries.get(iso);
+        if (!months.has(entry.month)) months.set(entry.month, []);
+        const rows = months.get(entry.month);
+        const previous = rows.at(-1);
+        entry.week = previous?.monday === entry.monday ? previous.week : (previous?.week || 0) + 1;
+        rows.push(entry);
+    }
+    const result = [...months].reverse();
+    if (legacy.length) result.push(["기타 단어장", legacy]);
+    return result;
+}
 
-    const weekNames =
-        Object.keys(groupedWeeks).reverse();
+function renderWeekList(schedule) {
+    const groups = new Map();
+    for (const item of allWords) {
+        const key = String(item.week).trim();
+        groups.set(key, (groups.get(key) || 0) + 1);
+    }
+    weekList.replaceChildren();
+    for (const [month, entries] of examMonths(schedule, groups)) {
+        const section = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = month;
+        const count = document.createElement("span");
+        count.textContent = entries.length + "건";
+        summary.append(count);
+        section.append(summary);
 
-    weekNames.forEach((weekName) => {
-        const button =
-            document.createElement("button");
-
-        button.type = "button";
-        button.className = "week-item";
-
-        const title =
-            document.createElement("span");
-
-        title.className = "week-item-title";
-        title.textContent = weekName;
-
-        const count =
-            document.createElement("span");
-
-        count.className = "week-item-count";
-        count.textContent =
-            `단어 ${groupedWeeks[weekName].length}개`;
-
-        button.appendChild(title);
-        button.appendChild(count);
-
-        button.addEventListener("click", () => {
-            openWeek(weekName);
-        });
-
-        weekList.appendChild(button);
-    });
+        for (const entry of entries) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "week-item";
+            const title = document.createElement("span");
+            title.textContent = (entry.week ? entry.week + "주차 " : "") + entry.label;
+            const status = document.createElement("span");
+            status.className = "week-item-count";
+            status.textContent = entry.count ? "단어 " + entry.count + "개" : "등록 예정";
+            button.append(title, status);
+            section.append(button);
+            if (entry.count) {
+                button.addEventListener("click", () => openWeek(entry.key));
+            } else {
+                const note = document.createElement("div");
+                note.className = "exam-note";
+                note.id = "note-" + entry.iso;
+                note.hidden = true;
+                note.textContent = "아직 등록된 단어가 없습니다.";
+                button.setAttribute("aria-controls", note.id);
+                button.setAttribute("aria-expanded", "false");
+                button.addEventListener("click", () => {
+                    note.hidden = !note.hidden;
+                    button.setAttribute("aria-expanded", String(!note.hidden));
+                });
+                section.append(note);
+            }
+        }
+        weekList.append(section);
+    }
+    if (!weekList.childElementCount) weekList.textContent = "등록된 시험일이 없습니다.";
 }
 
 
@@ -239,7 +309,7 @@ function openWeek(weekName) {
 
     currentWords = allWords.filter(
         (item) =>
-            String(item.week).trim() === weekName
+            sameWeek(String(item.week).trim(), weekName)
     );
 
     currentIndex = 0;
@@ -481,7 +551,7 @@ function refreshWeekFavorites() {
             String(item.week || "").trim();
 
         return (
-            itemWeek === selectedWeek &&
+            sameWeek(itemWeek, selectedWeek) &&
             favorites.includes(getWordId(item))
         );
     });
