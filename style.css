@@ -392,6 +392,7 @@ button:disabled {
 }
 
 .kanji {
+    font-family: "Meiryo UI", Meiryo, "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", sans-serif;
     display: block;
     min-height: 70px;
 
@@ -509,6 +510,7 @@ button:disabled {
 }
 
 .hiragana {
+    font-family: "Meiryo UI", Meiryo, "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", sans-serif;
     display: block;
     font-weight: 700;
 
@@ -740,3 +742,38 @@ button:disabled {
     }
 }
 
+
+/* 시험일의 학습 버튼과 엑셀다운은 서로 독립적인 버튼 */
+.week-row {
+    display: flex;
+    align-items: center;
+    border-top: 1px solid #e7ebf1;
+}
+.week-row .week-item {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    border-top: 0;
+    padding-right: 8px;
+}
+.week-row .week-item > span:first-of-type { min-width: 0; }
+.week-download {
+    flex: 0 0 auto;
+    margin: 0 16px 0 0;
+    padding: 7px 9px;
+    border: 1px solid #c8d8e9;
+    border-radius: 8px;
+    background: #f1f6fc;
+    color: #20559a;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.week-download:hover { background: #e2edf9; }
+.week-download:focus-visible { outline: 2px solid #20559a; outline-offset: 2px; }
+@media (max-width: 420px) {
+    .week-row .week-item { padding: 15px 5px 15px 10px; gap: 5px; font-size: 15px; }
+    .week-row .week-item-count { font-size: 13px; }
+    .week-download { margin-right: 8px; padding: 7px 6px; font-size: 12px; }
+}
