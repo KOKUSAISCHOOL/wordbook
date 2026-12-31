@@ -263,6 +263,136 @@ function examMonths(schedule, groups) {
     return result;
 }
 
+
+/* 시험일별 엑셀 다운로드: 서버나 추가 라이브러리 없이 XLSX 작성 */
+function xlsxXml(value) {
+    return String(value ?? "")
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+        .replace(/[&<>"']/g, character => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;"
+        })[character]);
+}
+
+function xlsxZip(files) {
+    const encoder = new TextEncoder();
+    const table = Uint32Array.from({ length: 256 }, (_, value) => {
+        for (let bit = 0; bit < 8; bit++) {
+            value = value & 1 ? 0xEDB88320 ^ (value >>> 1) : value >>> 1;
+        }
+        return value >>> 0;
+    });
+    const crc32 = data => {
+        let crc = 0xFFFFFFFF;
+        for (const byte of data) crc = table[(crc ^ byte) & 255] ^ (crc >>> 8);
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+    };
+    const locals = [], directories = [];
+    let offset = 0, directorySize = 0;
+    for (const [path, content] of Object.entries(files)) {
+        const name = encoder.encode(path);
+        const data = encoder.encode(content);
+        const crc = crc32(data);
+        const local = new Uint8Array(30 + name.length);
+        const l = new DataView(local.buffer);
+        l.setUint32(0, 0x04034B50, true);
+        l.setUint16(4, 20, true);
+        l.setUint16(6, 0x0800, true);
+        l.setUint16(12, 0x21, true);
+        l.setUint32(14, crc, true);
+        l.setUint32(18, data.length, true);
+        l.setUint32(22, data.length, true);
+        l.setUint16(26, name.length, true);
+        local.set(name, 30);
+        locals.push(local, data);
+
+        const directory = new Uint8Array(46 + name.length);
+        const d = new DataView(directory.buffer);
+        d.setUint32(0, 0x02014B50, true);
+        d.setUint16(4, 20, true);
+        d.setUint16(6, 20, true);
+        d.setUint16(8, 0x0800, true);
+        d.setUint16(14, 0x21, true);
+        d.setUint32(16, crc, true);
+        d.setUint32(20, data.length, true);
+        d.setUint32(24, data.length, true);
+        d.setUint16(28, name.length, true);
+        d.setUint32(42, offset, true);
+        directory.set(name, 46);
+        directories.push(directory);
+        offset += local.length + data.length;
+        directorySize += directory.length;
+    }
+    const end = new Uint8Array(22);
+    const e = new DataView(end.buffer);
+    e.setUint32(0, 0x06054B50, true);
+    e.setUint16(8, directories.length, true);
+    e.setUint16(10, directories.length, true);
+    e.setUint32(12, directorySize, true);
+    e.setUint32(16, offset, true);
+    return new Blob([...locals, ...directories, end], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
+}
+
+function makeWeekXlsx(words, date) {
+    const header = ["순번", "한자", "히라가나", "한국어"];
+    const cell = (value, index, row, heading = false) => {
+        const ref = String.fromCharCode(65 + index) + row;
+        const style = heading ? 1 : index === 0 ? 3 : index === 1 || index === 2 ? 2 : 4;
+        return !heading && index === 0
+            ? '<c r="' + ref + '" s="' + style + '"><v>' + value + '</v></c>'
+            : '<c r="' + ref + '" s="' + style + '"' +
+              ' t="inlineStr"><is><t xml:space="preserve">' + xlsxXml(value) + '</t></is></c>';
+    };
+    const row = (values, number, heading = false) =>
+        '<row r="' + number + '" ht="21" customHeight="1">' +
+        values.map((value, i) => cell(value, i, number, heading)).join("") + '</row>';
+    const body = row(header, 1, true) + words.map((word, i) =>
+        row([i + 1, word.kanji, word.hiragana, word.meaning], i + 2)).join("");
+    const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const sheetName = parseExamDate(date)?.iso || "단어장";
+    const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
+    return xlsxZip({
+        "[Content_Types].xml": xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+            '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+        "_rels/.rels": xml + '<Relationships xmlns="' + pkg + '"><Relationship Id="rId1" Type="' + rel + '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": xml + '<workbook xmlns="' + ns + '" xmlns:r="' + rel + '"><sheets><sheet name="' + xlsxXml(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": xml + '<Relationships xmlns="' + pkg + '">' +
+            '<Relationship Id="rId1" Type="' + rel + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>',
+        "xl/styles.xml": xml + '<styleSheet xmlns="' + ns + '">' +
+            '<fonts count="3"><font><sz val="12"/><name val="맑은 고딕"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="12"/><name val="맑은 고딕"/></font><font><sz val="12"/><name val="Meiryo UI"/></font></fonts>' +
+            '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF20559A"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+            '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders>' +
+            '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+            '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/></cellXfs>' +
+            '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+        "xl/worksheets/sheet1.xml": xml + '<worksheet xmlns="' + ns + '"><dimension ref="A1:D' + (words.length + 1) + '"/>' +
+            '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>' +
+            '<sheetFormatPr defaultRowHeight="21"/><cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/><col min="3" max="3" width="24" customWidth="1"/><col min="4" max="4" width="46" customWidth="1"/></cols><sheetData>' +
+            body + '</sheetData></worksheet>'
+    });
+}
+
+function downloadWeekXlsx(weekName) {
+    const words = allWords.filter(item => sameWeek(String(item.week).trim(), weekName));
+    if (!words.length) return;
+    const date = parseExamDate(weekName)?.iso || "단어장";
+    const url = URL.createObjectURL(makeWeekXlsx(words, weekName));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "고쿠사이_" + date + ".xlsx";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+
 function renderWeekList(schedule) {
     const groups = new Map();
     for (const item of allWords) {
@@ -289,9 +419,19 @@ function renderWeekList(schedule) {
             status.className = "week-item-count";
             status.textContent = entry.count ? "단어 " + entry.count + "개" : "등록 예정";
             button.append(title, status);
-            section.append(button);
+            const row = document.createElement("div");
+            row.className = "week-row";
+            row.append(button);
+            section.append(row);
             if (entry.count) {
                 button.addEventListener("click", () => openWeek(entry.key));
+                const download = document.createElement("button");
+                download.type = "button";
+                download.className = "week-download";
+                download.textContent = "엑셀다운";
+                download.setAttribute("aria-label", title.textContent + " 엑셀다운");
+                download.addEventListener("click", () => downloadWeekXlsx(entry.key));
+                row.append(download);
             } else {
                 const note = document.createElement("div");
                 note.className = "exam-note";
